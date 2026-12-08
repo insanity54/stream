@@ -428,9 +428,15 @@ int main(int argc, char **argv) {
   uint64_t frame_ms = 1000u / (uint64_t)FPS;
   uint64_t next = now_ms();
   int stdin_open = 1;
+  int source_eof = 0;
 
   while (1) {
-    if (stdin_open) stdin_open = read_lines(msgs, MAX_MSGS);
+    if (stdin_open) {
+      stdin_open = read_lines(msgs, MAX_MSGS);
+      // Source closed: finish this frame, then exit so the supervisor can
+      // restart the pipeline instead of rendering blank frames forever.
+      if (!stdin_open) source_eof = 1;
+    }
     memset(frame, 0, frame_sz);
     FRAME++;   // advance frame counter each render pass
 
@@ -453,6 +459,8 @@ int main(int argc, char **argv) {
       if (w < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) { usleep(1000); continue; }
       goto done; // pipe closed
     }
+
+    if (source_eof) break;
 
     next += frame_ms;
     sleep_until(next);

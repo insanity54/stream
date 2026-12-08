@@ -143,16 +143,22 @@ make -C chat_overlay
 # local mock chat (no YouTube API)
 ./stream_gvusb2.sh --chat --chat-source mock
 
-# YouTube Live chat (needs API key; liveChatId or videoId)
-YOUTUBE_API_KEY=... YOUTUBE_VIDEO_ID=... ./stream_gvusb2.sh --chat --chat-source youtube
-# or: YOUTUBE_LIVE_CHAT_ID=...
+# YouTube Live chat (no API key needed; uses the video id)
+YOUTUBE_VIDEO_ID=... ./stream_gvusb2.sh --chat --chat-source youtube
+# or the legacy Data API path: YOUTUBE_API_KEY=... YOUTUBE_LIVE_CHAT_ID=...
 ```
 
 Notes:
 
 - The overlay is off by default; enable with `--chat` or `CHAT_OVERLAY=1`.
-- `mock` is for testing; `youtube` polls `liveChatMessages.list` (API key is
-  enough for public live chat). OAuth/private cases need extending `chat_overlay/youtube_chat.py`.
+- `mock` is for testing. `youtube` reads the watch page and polls YouTube's
+  internal live-chat endpoint, so it needs no API key and does not consume the
+  Data API quota (polling `liveChatMessages.list` used to exhaust the daily
+  quota after a couple of hours). Setting `YOUTUBE_LIVE_CHAT_ID` instead uses
+  the legacy API-key path. OAuth/private chats still need extending
+  `chat_overlay/youtube_chat.py`.
+- If a chat source dies, `run_chat_overlay.sh` restarts it with backoff
+  (`CHAT_RETRY_DELAY`, default 5 s) while keeping the ffmpeg FIFO connected.
 - Tuning: `CHAT_FPS`, `CHAT_SCALE`, `CHAT_MAX_MSGS`, `CHAT_SPEED`, `CHAT_MESSAGE_DURATION`, `CHAT_COLOR=0xRRGGBBAA`. Lower FPS/max/speed reduces CPU. `CHAT_FPS` auto-matches the capture framerate (30 for NTSC, 25 for PAL) when unset; set `--chat-fps N` to override.
   `CHAT_COLOR=0xRRGGBBAA`. Lower FPS/max/speed reduces CPU.
 - This adds an ffmpeg input + overlay filter, so watch CPU before committing to
